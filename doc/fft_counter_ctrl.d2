@@ -1,0 +1,87 @@
+direction: right
+
+# ── fft_counter_ctrl: counter next-value logic ───────────────────────────────
+# Purely combinational. Given the current state and counter values, computes
+# the next-cycle values for all five counters that drive fft_addr_gen.
+# fft_core registers the outputs each clock cycle.
+
+classes: {
+  regs: {
+    shape: rectangle
+    style: {
+      fill: "#EEF2FF"
+      stroke: "#3730A3"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  fsm-style: {
+    shape: rectangle
+    style: {
+      fill: "#FFF7ED"
+      stroke: "#C2410C"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Input port labels ─────────────────────────────────────────────────────────
+
+in_state:   "state_i →\n(FftStateIdle/Load\n Compute/Unload)" { class: port-label }
+in_ctrl:    "accept_sample_i →\naccept_result_i →\nlast_butterfly_in_group_i →\nlast_group_in_stage_i →\nspan_i →" { class: port-label }
+in_ctr:     "load_count_i →\nunload_count_i →\nstage_i →\ngroup_base_i →\nbutterfly_index_i →" { class: port-label }
+
+# ── Output port labels ────────────────────────────────────────────────────────
+
+out_ctr: "← load_count_o\n← unload_count_o\n← stage_o\n← group_base_o\n← butterfly_index_o" { class: port-label }
+
+# ── Module block ──────────────────────────────────────────────────────────────
+
+fft_counter_ctrl: "fft_counter_ctrl\n─────────────────────────────────────────\nCounter Next-Value Logic (purely combinational)\n\nIdle:    reset all counters to 0\nLoad:    accept_sample → load_count + 1\nCompute: advance butterfly_index each cycle\n         on last_butterfly: reset bfly_idx,\n           advance group_base (or stage if last group)\nUnload:  accept_result → unload_count + 1" {
+  style: {
+    fill: "#EEF2FF"
+    stroke: "#3730A3"
+    stroke-width: 3
+    bold: true
+    font-size: 12
+  }
+}
+
+# ── Connections ───────────────────────────────────────────────────────────────
+
+in_state -> fft_counter_ctrl: "" { class: ctrl }
+in_ctrl  -> fft_counter_ctrl: "" { class: ctrl }
+in_ctr   -> fft_counter_ctrl: "" { class: ctrl }
+fft_counter_ctrl -> out_ctr: "" { class: ctrl }
+
+note: "Purely combinational — no registers, no clock.\nOutputs are registered in fft_core (always_ff on posedge clk_i).\nIn Compute: exactly one butterfly_index advance per cycle;\n  group_base and stage advance only on group/stage completion." {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

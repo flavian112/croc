@@ -108,7 +108,6 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   ) i_fft_obi (
     .clk_i,
     .rst_ni,
-    .testmode_i,
     .obi_sbr_req_i ( fft_sbr_obi_req       ),
     .obi_sbr_rsp_o ( fft_sbr_obi_rsp       ),
     .obi_mgr_req_o ( user_mgr_obi_req_o    ),

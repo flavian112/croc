@@ -1,0 +1,78 @@
+direction: right
+
+# ── fft_twiddle_lut_16: twiddle factor ROM ───────────────────────────────────
+# 8-entry combinational lookup table for the cos and −sin (or +sin for inverse)
+# components of the 16-point DFT twiddle factors W_16^k, k = 0 … 7.
+# Values are Q1.15 signed fixed-point (range ≈ −1.0 to +1.0).
+# Shorter FFTs (N=2,4,8) reuse this table via a stage-dependent stride computed
+# in fft_addr_gen: twiddle_index = butterfly_index << (3 − stage).
+
+classes: {
+  mem: {
+    shape: rectangle
+    style: {
+      fill: "#F4ECF7"
+      stroke: "#512E5F"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Input port labels ─────────────────────────────────────────────────────────
+
+index_in: "index_i[3:0] →\n(0 … 7)" { class: port-label }
+
+# ── Output port labels ────────────────────────────────────────────────────────
+
+cos_out: "← cos_o[15:0]\n(signed Q1.15)" { class: port-label }
+sin_out: "← sin_o[15:0]\n(signed Q1.15)" { class: port-label }
+
+# ── Module block with LUT contents ───────────────────────────────────────────
+
+fft_twiddle_lut_16: "fft_twiddle_lut_16\n──────────────────────────────────────\nTwiddle Factor ROM  (purely combinational)\n\n index │   cos (real)  │   sin (imag)\n ──────┼───────────────┼──────────────\n   0   │  32767 ( 1.0) │      0 ( 0.0)\n   1   │  30274 ( 0.92)│ -12540 (-0.38)\n   2   │  23170 ( 0.71)│ -23170 (-0.71)\n   3   │  12540 ( 0.38)│ -30274 (-0.92)\n   4   │      0 ( 0.0) │ -32767 (-1.0)\n   5   │ -12540 (-0.38)│ -30274 (-0.92)\n   6   │ -23170 (-0.71)│ -23170 (-0.71)\n   7   │ -30274 (-0.92)│ -12540 (-0.38)\n ──────┴───────────────┴──────────────\n (indices 8-15 unused, output 0)" {
+  style: {
+    fill: "#F4ECF7"
+    stroke: "#512E5F"
+    stroke-width: 3
+    bold: true
+    font-size: 11
+  }
+}
+
+# ── Connections ───────────────────────────────────────────────────────────────
+
+index_in -> fft_twiddle_lut_16: "" { class: ctrl }
+fft_twiddle_lut_16 -> cos_out: "" { class: bus }
+fft_twiddle_lut_16 -> sin_out: "" { class: bus }
+
+note: "Purely combinational — no registers, no clock.\nValues represent W_16^k = cos(2πk/16) − j·sin(2πk/16) for forward FFT.\nFor N < 16: fft_addr_gen strides the index so only N/2 distinct twiddles are used." {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

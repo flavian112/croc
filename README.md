@@ -31,6 +31,13 @@ Current user-domain contents:
 
 | Path | Purpose |
 | --- | --- |
+| `rtl/user_domain/fft/fft_ctrl_pkg.sv` | Shared FFT control-state type definitions |
+| `rtl/user_domain/fft/fft_twiddle_lut_16.sv` | 16-point twiddle sine/cosine lookup table helper |
+| `rtl/user_domain/fft/fft_butterfly.sv` | Configurable radix-2 butterfly math helper |
+| `rtl/user_domain/fft/fft_fsm.sv` | FFT core state transition helper |
+| `rtl/user_domain/fft/fft_addr_gen.sv` | FFT core address and loop-boundary helper |
+| `rtl/user_domain/fft/fft_counter_ctrl.sv` | FFT core counter/register next-value helper |
+| `rtl/user_domain/fft/fft_sample_mem.sv` | Local in-place FFT sample memory and access helper |
 | `rtl/user_domain/fft/fft_obi.sv` | Memory-mapped OBI wrapper, register bank, memory transfers, interrupt, and cycle counter |
 | `rtl/user_domain/fft/fft_core.sv` | Compact iterative fixed-point radix-2 FFT datapath |
 | `rtl/user_domain/user_rom.sv` | Read-only chip identification string |

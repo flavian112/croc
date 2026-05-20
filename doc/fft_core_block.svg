@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="920" viewBox="0 0 1500 920" role="img" aria-labelledby="title desc">
+  <title id="title">FFT Core Block Diagram</title>
+  <desc id="desc">Two-lane block diagram of the iterative radix-2 FFT core with control and data paths.</desc>
+
+  <defs>
+    <style>
+      .bg { fill: #f7f8fa; }
+      .title { font: 700 30px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #13233a; }
+      .subtitle { font: 500 18px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #34506f; }
+      .lane-label { font: 700 18px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #ffffff; }
+      .box-label { font: 700 16px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #13233a; }
+      .box-text { font: 500 13px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #243a55; }
+      .small-text { font: 500 12px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #2f4665; }
+      .port { font: 700 14px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #13233a; }
+      .lane-control { fill: #1f6aa5; }
+      .lane-data { fill: #198754; }
+      .control-box { fill: #ffe8c2; stroke: #cf9f45; stroke-width: 2; rx: 12; }
+      .data-box { fill: #dceeff; stroke: #3f7fb3; stroke-width: 2; rx: 12; }
+      .aux-box { fill: #eceff3; stroke: #8a95a3; stroke-width: 2; rx: 12; }
+      .arrow-data { stroke: #1f6aa5; stroke-width: 3; fill: none; marker-end: url(#arrowData); }
+      .arrow-ctrl { stroke: #c06b00; stroke-width: 2.5; fill: none; stroke-dasharray: 8 6; marker-end: url(#arrowCtrl); }
+      .arrow-plain { stroke: #5d6e82; stroke-width: 2.5; fill: none; marker-end: url(#arrowPlain); }
+      .legend-text { font: 600 13px 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #1c2f46; }
+    </style>
+
+    <marker id="arrowData" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#1f6aa5"/>
+    </marker>
+    <marker id="arrowCtrl" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#c06b00"/>
+    </marker>
+    <marker id="arrowPlain" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#5d6e82"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1500" height="920"/>
+
+  <text class="title" x="48" y="52">fft_core: Iterative Radix-2 FFT Architecture</text>
+  <text class="subtitle" x="48" y="82">Single butterfly datapath, in-place local memory, FSM-driven load/compute/unload phases</text>
+
+  <!-- Lane headers -->
+  <rect class="lane-control" x="48" y="118" width="1404" height="44" rx="10"/>
+  <text class="lane-label" x="68" y="147">Control Path</text>
+
+  <rect class="lane-data" x="48" y="430" width="1404" height="44" rx="10"/>
+  <text class="lane-label" x="68" y="459">Data Path</text>
+
+  <!-- Control lane boxes -->
+  <rect class="control-box" x="90" y="190" width="300" height="170"/>
+  <text class="box-label" x="112" y="220">FSM Controller</text>
+  <text class="box-text" x="112" y="248">StateIdle - wait for start_i</text>
+  <text class="box-text" x="112" y="270">StateLoad - accept N samples</text>
+  <text class="box-text" x="112" y="292">StateCompute - run butterflies</text>
+  <text class="box-text" x="112" y="314">StateUnload - stream N outputs</text>
+  <text class="box-text" x="112" y="336">busy_o = state != Idle</text>
+
+  <rect class="control-box" x="450" y="190" width="350" height="170"/>
+  <text class="box-label" x="472" y="220">Address Generator</text>
+  <text class="box-text" x="472" y="248">half_span = 1 &lt;&lt; stage_q</text>
+  <text class="box-text" x="472" y="270">span = half_span &lt;&lt; 1</text>
+  <text class="box-text" x="472" y="292">lower_addr = group_base + butterfly_index</text>
+  <text class="box-text" x="472" y="314">upper_addr = lower_addr + half_span</text>
+  <text class="box-text" x="472" y="336">twiddle_index = butterfly_index * stage_stride</text>
+
+  <rect class="control-box" x="860" y="190" width="300" height="170"/>
+  <text class="box-label" x="882" y="220">Stage and Loop Counters</text>
+  <text class="box-text" x="882" y="248">load_count_q</text>
+  <text class="box-text" x="882" y="270">unload_count_q</text>
+  <text class="box-text" x="882" y="292">stage_q</text>
+  <text class="box-text" x="882" y="314">group_base_q</text>
+  <text class="box-text" x="882" y="336">butterfly_index_q</text>
+
+  <rect class="aux-box" x="1210" y="190" width="220" height="170"/>
+  <text class="box-label" x="1232" y="220">Status Outputs</text>
+  <text class="box-text" x="1232" y="252">busy_o</text>
+  <text class="box-text" x="1232" y="274">done_o pulse:</text>
+  <text class="box-text" x="1232" y="296">accept_result</text>
+  <text class="box-text" x="1232" y="318">and last_unload</text>
+
+  <!-- Data lane boxes -->
+  <rect class="data-box" x="90" y="510" width="260" height="210"/>
+  <text class="box-label" x="112" y="540">Input Handshake + Loader</text>
+  <text class="box-text" x="112" y="568">sample_valid_i/sample_ready_o</text>
+  <text class="box-text" x="112" y="590">sample_i = {real, imag}</text>
+  <text class="box-text" x="112" y="612">accept_sample increments load_count_q</text>
+
+  <rect class="data-box" x="390" y="510" width="230" height="210"/>
+  <text class="box-label" x="412" y="540">Bit-Reverse Mapper</text>
+  <text class="box-text" x="412" y="568">load_addr =</text>
+  <text class="box-text" x="412" y="590">bit_reverse(load_count_q)</text>
+  <text class="box-text" x="412" y="612">when BitReverseInput=1</text>
+
+  <rect class="data-box" x="660" y="510" width="280" height="210"/>
+  <text class="box-label" x="682" y="540">Local Sample Memory</text>
+  <text class="box-text" x="682" y="568">real_mem_q[FftLength]</text>
+  <text class="box-text" x="682" y="590">imag_mem_q[FftLength]</text>
+  <text class="box-text" x="682" y="612">In-place read/modify/write</text>
+
+  <rect class="data-box" x="980" y="510" width="310" height="210"/>
+  <text class="box-label" x="1002" y="540">Butterfly Engine</text>
+  <text class="box-text" x="1002" y="568">Complex twiddle multiply</text>
+  <text class="box-text" x="1002" y="590">sum/diff butterfly math</text>
+  <text class="box-text" x="1002" y="612">ScalingMode: none or each-stage /2</text>
+  <text class="box-text" x="1002" y="634">UseRounding and UseSaturation</text>
+
+  <rect class="data-box" x="1330" y="510" width="120" height="210"/>
+  <text class="box-label" x="1341" y="540">Output</text>
+  <text class="box-label" x="1341" y="560">Unloader</text>
+  <text class="box-text" x="1341" y="588">result_valid_o</text>
+  <text class="box-text" x="1341" y="610">result_ready_i</text>
+  <text class="box-text" x="1341" y="632">result_o</text>
+
+  <!-- Aux boxes in data/control middle -->
+  <rect class="aux-box" x="1020" y="740" width="230" height="120"/>
+  <text class="box-label" x="1042" y="770">Twiddle LUT</text>
+  <text class="box-text" x="1042" y="796">twiddle_cos_16(index)</text>
+  <text class="box-text" x="1042" y="818">twiddle_sin_16(index)</text>
+
+  <rect class="aux-box" x="760" y="740" width="230" height="120"/>
+  <text class="box-label" x="782" y="770">Config Params</text>
+  <text class="box-text" x="782" y="796">Inverse</text>
+  <text class="box-text" x="782" y="818">ScalingMode, UseRounding, UseSaturation</text>
+
+  <!-- External port labels -->
+  <text class="port" x="40" y="560">start_i</text>
+  <text class="port" x="18" y="590">sample_valid_i</text>
+  <text class="port" x="44" y="620">sample_i</text>
+  <text class="port" x="1366" y="740">result_valid_o</text>
+  <text class="port" x="1360" y="764">result_ready_i</text>
+  <text class="port" x="1400" y="788">result_o</text>
+
+  <!-- Data flow arrows -->
+  <path class="arrow-data" d="M350 615 L390 615"/>
+  <path class="arrow-data" d="M620 615 L660 615"/>
+  <path class="arrow-data" d="M940 615 L980 615"/>
+  <path class="arrow-data" d="M1290 615 L1330 615"/>
+
+  <!-- In-place writeback arrow -->
+  <path class="arrow-data" d="M1135 510 C1135 470, 800 470, 800 510"/>
+  <text class="small-text" x="918" y="468">next_lower/next_upper write-back</text>
+
+  <!-- Twiddle and config to butterfly -->
+  <path class="arrow-data" d="M1135 740 L1135 720"/>
+  <path class="arrow-plain" d="M875 740 L1040 640"/>
+
+  <!-- Control flow arrows -->
+  <path class="arrow-ctrl" d="M390 275 L450 275"/>
+  <path class="arrow-ctrl" d="M800 275 L860 275"/>
+  <path class="arrow-ctrl" d="M1160 275 L1210 275"/>
+
+  <path class="arrow-ctrl" d="M240 360 L240 510"/>
+  <path class="arrow-ctrl" d="M625 360 L625 510"/>
+  <path class="arrow-ctrl" d="M1110 360 L1110 510"/>
+  <path class="arrow-ctrl" d="M1380 360 L1380 510"/>
+
+  <!-- External arrows -->
+  <path class="arrow-data" d="M70 556 L90 556"/>
+  <path class="arrow-data" d="M70 586 L90 586"/>
+  <path class="arrow-data" d="M70 616 L90 616"/>
+
+  <path class="arrow-data" d="M1450 746 L1486 746"/>
+  <path class="arrow-data" d="M1486 770 L1450 770"/>
+  <path class="arrow-data" d="M1450 794 L1486 794"/>
+
+  <!-- Legend -->
+  <rect class="aux-box" x="48" y="760" width="640" height="110"/>
+  <text class="box-label" x="70" y="792">Legend</text>
+  <line x1="70" y1="815" x2="150" y2="815" class="arrow-data"/>
+  <text class="legend-text" x="170" y="820">Solid blue: data movement</text>
+  <line x1="390" y1="815" x2="470" y2="815" class="arrow-ctrl"/>
+  <text class="legend-text" x="490" y="820">Dashed orange: control/enable/addressing</text>
+  <text class="legend-text" x="70" y="846">Note: Data memory is not reset; all locations are overwritten in Load before Compute.</text>
+</svg>

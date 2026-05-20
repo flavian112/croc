@@ -1,0 +1,134 @@
+direction: right
+
+# ── Reusable style classes ────────────────────────────────────────────────────
+
+classes: {
+  routing: {
+    shape: rectangle
+    style: {
+      fill: "#FEF9E7"
+      stroke: "#784212"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  regs: {
+    shape: rectangle
+    style: {
+      fill: "#EEF2FF"
+      stroke: "#3730A3"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  fsm-style: {
+    shape: rectangle
+    style: {
+      fill: "#FFF7ED"
+      stroke: "#C2410C"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  compute: {
+    shape: rectangle
+    style: {
+      fill: "#E9F7EF"
+      stroke: "#1D6A39"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Port labels ───────────────────────────────────────────────────────────────
+
+sbr_if:  "OBI Subordinate\nobi_sbr_req_i →\n← obi_sbr_rsp_o" { class: port-label }
+mgr_if:  "OBI Manager\n→ obi_mgr_req_o\nobi_mgr_rsp_i ←"     { class: port-label }
+irq_out: "→ irq_o\n(irq_en & done)"                            { class: port-label }
+
+# ── fft_obi module boundary ───────────────────────────────────────────────────
+
+fft_obi: "fft_obi" {
+  style: {
+    fill: "#FBFCFC"
+    stroke: "#2C3E50"
+    stroke-width: 3
+    bold: true
+    font-size: 14
+  }
+
+  i_regs: "fft_obi_regs\n(i_regs)\n\nOBI subordinate interface\nRegister file\n(src/dst addr, irq_en,\nstatus, cycles, config)" { class: regs }
+
+  i_ctrl: "fft_obi_ctrl\n(i_ctrl)\n\nIdle → Fetch → Compute → Store FSM\nDMA sequencer (fetch/store counters)\nCycle performance counter" { class: fsm-style }
+
+  i_fft_core: "fft_core\n(i_fft_core)\n\nRadix-2 DIT iterative FFT\nLoad → Compute → Unload" { class: compute }
+
+  # ── Register ↔ controller handoff ────────────────────────────────────────
+
+  i_regs -> i_ctrl: "ctrl_start_write\nstatus_done_clear\nstatus_error_clear\nsrc_addr, dst_addr" { class: ctrl }
+  i_ctrl -> i_regs: "busy, done, error\nlast_cycles" { class: ctrl }
+
+  # ── Fetch: OBI read response → fft_core sample input ─────────────────────
+
+  i_ctrl -> i_fft_core: "start_pulse\nsample_valid, sample[31:0]" { class: bus }
+  i_fft_core -> i_ctrl: "sample_ready" { class: ctrl }
+
+  # ── Store: fft_core result → OBI write request ────────────────────────────
+
+  i_fft_core -> i_ctrl: "result_valid, result[31:0]" { class: bus }
+  i_ctrl -> i_fft_core: "result_ready" { class: ctrl }
+}
+
+# ── Cross-boundary connections ────────────────────────────────────────────────
+
+sbr_if <-> fft_obi.i_regs: "" { class: bus }
+fft_obi.i_ctrl <-> mgr_if: "" { class: bus }
+fft_obi.i_regs -> irq_out: "irq_en" { class: ctrl }
+fft_obi.i_ctrl -> irq_out: "done" { class: ctrl }
+
+# ── Legend ────────────────────────────────────────────────────────────────────
+
+legend: "Legend" {
+  near: bottom-right
+  style: {
+    fill: "#F2F3F4"
+    stroke: "#AAB7B8"
+    stroke-width: 1
+    font-size: 12
+  }
+  a: "OBI Register File"          { class: regs      }
+  b: "Transfer Controller / FSM"  { class: fsm-style }
+  c: "Compute IP (FFT core)"      { class: compute   }
+}
+
+note: "Double-headed arrows: OBI interface bundle (req + rsp)\nThick arrows: data bus (32-bit sample / result words)\nDashed arrows: control / handshake signals\nirq_o = irq_en (from i_regs) & done (from i_ctrl) — AND gate in wrapper\nconfig_value is fft_config_reg_t struct built from parameters in wrapper\nOn OBI error: FSM drains outstanding responses, returns Idle without setting done\nOmitted: clk_i, rst_ni" {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

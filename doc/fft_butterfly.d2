@@ -1,0 +1,97 @@
+direction: right
+
+# ── fft_butterfly: one radix-2 DIT butterfly ─────────────────────────────────
+# Purely combinational. Computes one butterfly operation per cycle.
+# Twiddle factor W multiplies the upper input; result split into sum (lower
+# output) and difference (upper output).  Scaling, rounding, and saturation
+# are optional compile-time parameters.
+#
+# Forward:  product = W_real*upper_real + W_imag*upper_imag  (conjugate twiddle)
+#            ...                         -
+# Inverse:  product = W_real*upper_real - W_imag*upper_imag  (straight twiddle)
+# Both:     next_lower = lower + product
+#           next_upper = lower − product
+# ScaleEachStage: outputs are right-shifted by 1 (with optional rounding/saturation)
+
+classes: {
+  compute: {
+    shape: rectangle
+    style: {
+      fill: "#E9F7EF"
+      stroke: "#1D6A39"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Input port labels ─────────────────────────────────────────────────────────
+
+in_lower: "lower_real_i →\nlower_imag_i →\n(signed 16-bit)"  { class: port-label }
+in_upper: "upper_real_i →\nupper_imag_i →\n(signed 16-bit)"  { class: port-label }
+in_tw:    "twiddle_real_i →\ntwiddle_imag_i →\n(Q1.15, 16-bit)" { class: port-label }
+
+# ── Output port labels ────────────────────────────────────────────────────────
+
+out_lower: "← next_lower_real_o\n← next_lower_imag_o\n(lower + twiddle×upper)" { class: port-label }
+out_upper: "← next_upper_real_o\n← next_upper_imag_o\n(lower − twiddle×upper)" { class: port-label }
+
+# ── Internal datapath ─────────────────────────────────────────────────────────
+
+fft_butterfly: "fft_butterfly" {
+  style: {
+    fill: "#FBFCFC"
+    stroke: "#2C3E50"
+    stroke-width: 3
+    bold: true
+    font-size: 14
+  }
+
+  twiddle_mul: "Complex Multiply\ntwiddle × upper\n─────────────────\nFwd: W_r·U_r + W_i·U_i  (product_real)\n     W_r·U_i − W_i·U_r  (product_imag)\nInv: W_r·U_r − W_i·U_i\n     W_r·U_i + W_i·U_r\n>>> (TwiddleWidth-1)  [Q1.15 normalise]" { class: compute }
+
+  addsub: "Add / Subtract\n─────────────────\nsum  = lower + product\ndiff = lower − product\n(sign-extended, DW+1 bits)" { class: compute }
+
+  scale: "Output Scaling\n─────────────────\nScaleNone:      narrow / saturate\nScaleEachStage: >>> 1 [+round] / saturate\n→ signed DW-bit outputs" { class: compute }
+
+  twiddle_mul -> addsub: "product_real\nproduct_imag\n(DW+TW+1 bits)" { class: bus }
+  addsub -> scale: "sum_real, sum_imag\ndiff_real, diff_imag\n(DW+1 bits)" { class: bus }
+}
+
+# ── Cross-boundary connections ────────────────────────────────────────────────
+
+in_lower -> fft_butterfly.addsub: "lower_real, lower_imag" { class: bus }
+in_upper -> fft_butterfly.twiddle_mul: "upper_real, upper_imag" { class: bus }
+in_tw    -> fft_butterfly.twiddle_mul: "twiddle_real, twiddle_imag" { class: bus }
+fft_butterfly.scale -> out_lower: "next_lower_real\nnext_lower_imag" { class: bus }
+fft_butterfly.scale -> out_upper: "next_upper_real\nnext_upper_imag" { class: bus }
+
+note: "Purely combinational — no registers, no clock.\nAll widths are compile-time parameters: DataWidth=16, TwiddleWidth=16.\nScalingMode, UseRounding, UseSaturation select the output path at elaboration time." {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

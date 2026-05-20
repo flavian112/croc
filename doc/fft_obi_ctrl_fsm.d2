@@ -1,0 +1,104 @@
+direction: right
+
+# ── State diagram for fft_obi_ctrl ───────────────────────────────────────────
+# FSM sequences the DMA transfers: Fetch reads FftLength samples from memory,
+# Compute waits for fft_core to finish, Store writes FftLength results back.
+
+classes: {
+  state: {
+    shape: oval
+    style: {
+      fill: "#FFF7ED"
+      stroke: "#C2410C"
+      stroke-width: 2
+      font-size: 13
+      bold: true
+    }
+  }
+  transition: {
+    style: {
+      stroke: "#2C3E50"
+      font-size: 11
+    }
+  }
+  annotation: {
+    shape: text
+    style: {
+      font-size: 11
+      italic: true
+    }
+  }
+}
+
+start: "" {
+  shape: circle
+  style: {
+    fill: "#1B2631"
+    stroke: "#1B2631"
+  }
+}
+
+Idle:    "Idle\n(StateIdle)"    { class: state }
+Fetch:   "Fetch\n(StateFetch)"  { class: state }
+Compute: "Compute\n(StateCompute)" { class: state }
+Store:   "Store\n(StateStore)"  { class: state }
+
+start -> Idle: ""
+
+Idle -> Fetch: "ctrl_start_write_i\n(gated: state == Idle)" { class: transition }
+
+Fetch -> Compute: "fetch_rsp_count == N-1\n& rvalid & !error" { class: transition }
+
+Compute -> Store: "fft_result_valid_i\n(FFT core done)" { class: transition }
+
+Store -> Idle: "store_rsp_count == N-1\n& rvalid & !error\n(transfer_complete)" { class: transition }
+
+# ── Error-abort transitions (dashed red) ─────────────────────────────────────
+
+Fetch -> Idle: "error_q\n& rsp_count == req_count\n(drained)" {
+  class: transition
+  style: {
+    stroke: "#C0392B"
+    stroke-dash: 5
+    font-size: 10
+  }
+}
+
+Compute -> Idle: "error_q\n(no OBI pending)" {
+  class: transition
+  style: {
+    stroke: "#C0392B"
+    stroke-dash: 5
+    font-size: 10
+  }
+}
+
+Store -> Idle: "error_q\n& rsp_count == req_count\n(drained)" {
+  class: transition
+  style: {
+    stroke: "#C0392B"
+    stroke-dash: 5
+    font-size: 10
+  }
+}
+
+# ── Annotations ──────────────────────────────────────────────────────────────
+
+fetch_note: "Issues FftLength OBI reads\n(backpressured by sample_ready)\nrdata → sample port of fft_core\nNew requests gated on !error_q" {
+  class: annotation
+  near: top-center
+}
+
+store_note: "Issues FftLength OBI writes\n(gated on result_valid)\nwdata ← result port of fft_core\nNew requests gated on !error_q" {
+  class: annotation
+  near: bottom-center
+}
+
+note: "busy_o asserted Idle→Fetch until any →Idle\ndone_o set only on clean Store→Idle (transfer_complete), cleared on next start or STATUS write\nOn error: new requests stop; held request replays until gnt; all outstanding responses drained before →Idle\nstart_pulse_o is a one-cycle pulse on the Idle→Fetch transition\nlast_cycles_o captures the cycle count at Store→Idle" {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

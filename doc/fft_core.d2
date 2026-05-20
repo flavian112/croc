@@ -1,0 +1,170 @@
+direction: right
+
+# ── Reusable style classes ────────────────────────────────────────────────────
+
+classes: {
+  routing: {
+    shape: rectangle
+    style: {
+      fill: "#FEF9E7"
+      stroke: "#784212"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  regs: {
+    shape: rectangle
+    style: {
+      fill: "#EEF2FF"
+      stroke: "#3730A3"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  fsm-style: {
+    shape: rectangle
+    style: {
+      fill: "#FFF7ED"
+      stroke: "#C2410C"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  compute: {
+    shape: rectangle
+    style: {
+      fill: "#E9F7EF"
+      stroke: "#1D6A39"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  mem: {
+    shape: rectangle
+    style: {
+      fill: "#F4ECF7"
+      stroke: "#512E5F"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Port labels ───────────────────────────────────────────────────────────────
+
+start_if: "start_i →"                                             { class: port-label }
+sample_if: "Sample In\nsample_i →\nsample_valid_i →\n← sample_ready_o" { class: port-label }
+result_if: "Result Out\n→ result_o\n→ result_valid_o\nresult_ready_i ←" { class: port-label }
+
+# ── fft_core module boundary ──────────────────────────────────────────────────
+
+fft_core: "fft_core" {
+  style: {
+    fill: "#FBFCFC"
+    stroke: "#2C3E50"
+    stroke-width: 3
+    bold: true
+    font-size: 14
+  }
+
+  fsm:         "fft_fsm\n(i_fsm)\n\nIdle → Load →\nCompute → Unload" { class: fsm-style }
+  counter_ctrl: "fft_counter_ctrl\n(i_counter_ctrl)\n\nstage, group,\nbutterfly, load,\nunload counters" { class: regs }
+  addr_gen:    "fft_addr_gen\n(i_addr_gen)\n\naddresses &\nloop boundaries" { class: routing }
+  sample_mem:  "fft_sample_mem\n(i_sample_mem)\n\nN complex samples\n(in-place)" { class: mem }
+  twiddle_lut: "fft_twiddle_lut_16\n(i_twiddle_lut)\n\ntwiddle factor ROM" { class: mem }
+  butterfly:   "fft_butterfly\n(i_butterfly)\n\nradix-2 DIT" { class: compute }
+
+  # ── Control flow ──────────────────────────────────────────────────────────
+
+  # FSM drives phase sequencing across all blocks
+  fsm -> counter_ctrl: "state_q" { class: ctrl }
+  fsm -> addr_gen:     "state_q" { class: ctrl }
+  fsm -> sample_mem:   "state_q\n(Load / Compute /\nUnload enable)" { class: ctrl }
+
+  # Counters feed the address generator each cycle
+  counter_ctrl -> addr_gen: "stage, group_base\nbutterfly_index\nload / unload count" { class: ctrl }
+
+  # Address generator produces memory addresses and loop termination flags
+  addr_gen -> sample_mem:   "load_addr\nlower_addr, upper_addr\nunload_addr" { class: ctrl }
+  addr_gen -> twiddle_lut:  "twiddle_index" { class: ctrl }
+
+  # Loop bound flags go back to FSM (phase transitions) and counter_ctrl (counter advance)
+  addr_gen -> fsm:          "last_load\nlast_compute\nlast_unload" { class: ctrl }
+  addr_gen -> counter_ctrl: "span\nlast_butterfly_in_group\nlast_group_in_stage" { class: ctrl }
+
+  # ── Compute pipeline (one butterfly per cycle in Compute phase) ───────────
+
+  sample_mem  -> butterfly: "lower / upper\nreal, imag" { class: bus }
+  twiddle_lut -> butterfly: "twiddle\nreal, imag"       { class: bus }
+
+  # Write-back: butterfly results go back into the sample memory (in-place)
+  butterfly -> sample_mem: "next lower / upper\nreal, imag" { class: bus }
+}
+
+# ── Cross-boundary connections ────────────────────────────────────────────────
+
+# start_i triggers FSM from Idle into Load
+start_if -> fft_core.fsm: "" { class: ctrl }
+
+# Sample handshake: data flows into sample_mem during Load phase
+sample_if -> fft_core.sample_mem: "sample_i\nsample_valid_i" { class: bus }
+
+# sample_ready_o is a combinational decode of state_q (== Load)
+fft_core.fsm -> sample_if: "sample_ready_o\n(state == Load)" { class: ctrl }
+
+# Result handshake: result_o read from sample_mem during Unload phase
+fft_core.sample_mem -> result_if: "result_o" { class: bus }
+
+# result_valid_o is a combinational decode of state_q (== Unload)
+fft_core.fsm -> result_if: "result_valid_o\n(state == Unload)" { class: ctrl }
+
+# result_ready_i acknowledges each output word; FSM uses it to detect end of Unload
+result_if -> fft_core.fsm: "result_ready_i" { class: ctrl }
+
+# ── Legend ────────────────────────────────────────────────────────────────────
+
+legend: "Legend" {
+  near: bottom-right
+  style: {
+    fill: "#F2F3F4"
+    stroke: "#AAB7B8"
+    stroke-width: 1
+    font-size: 12
+  }
+  a: "Address / Control Logic" { class: routing   }
+  b: "Counters / Registers"    { class: regs      }
+  c: "State Machine"           { class: fsm-style }
+  d: "Compute (butterfly)"     { class: compute   }
+  e: "Memory / ROM"            { class: mem       }
+}
+
+note: "Thick arrows: data buses (complex samples / twiddle factors)\nDashed arrows: control / address / handshake signals\nButterfly write-back creates an in-place cycle: sample_mem → butterfly → sample_mem\nOmitted for clarity: clk_i, rst_ni" {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

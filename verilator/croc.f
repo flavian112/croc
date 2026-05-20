@@ -176,7 +176,16 @@
 ../rtl/clint/clint.sv
 ../rtl/obi_timer/obi_timer.sv
 ../rtl/croc_domain.sv
-../rtl/user_domain/fft/fft_core.sv
+../rtl/user_domain/fft/fft_ctrl_pkg.sv
+../rtl/user_domain/fft/core/fft_twiddle_lut_16.sv
+../rtl/user_domain/fft/core/fft_butterfly.sv
+../rtl/user_domain/fft/core/fft_fsm.sv
+../rtl/user_domain/fft/core/fft_addr_gen.sv
+../rtl/user_domain/fft/core/fft_counter_ctrl.sv
+../rtl/user_domain/fft/core/fft_sample_mem.sv
+../rtl/user_domain/fft/core/fft_core.sv
+../rtl/user_domain/fft/fft_obi_regs.sv
+../rtl/user_domain/fft/fft_obi_ctrl.sv
 ../rtl/user_domain/fft/fft_obi.sv
 ../rtl/user_domain/user_rom.sv
 ../rtl/user_domain.sv

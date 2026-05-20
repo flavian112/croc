@@ -1,0 +1,81 @@
+direction: right
+
+# ── State diagram for fft_core / fft_fsm ─────────────────────────────────────
+# The fft_core state machine (implemented in fft_fsm.sv) controls the three
+# phases of the iterative radix-2 FFT: Load samples → Compute butterflies →
+# Unload results.
+
+classes: {
+  state: {
+    shape: oval
+    style: {
+      fill: "#E9F7EF"
+      stroke: "#1D6A39"
+      stroke-width: 2
+      font-size: 13
+      bold: true
+    }
+  }
+  transition: {
+    style: {
+      stroke: "#2C3E50"
+      font-size: 11
+    }
+  }
+  annotation: {
+    shape: text
+    style: {
+      font-size: 11
+      italic: true
+    }
+  }
+}
+
+start: "" {
+  shape: circle
+  style: {
+    fill: "#1B2631"
+    stroke: "#1B2631"
+  }
+}
+
+Idle:    "Idle\n(FftStateIdle)"    { class: state }
+Load:    "Load\n(FftStateLoad)"    { class: state }
+Compute: "Compute\n(FftStateCompute)" { class: state }
+Unload:  "Unload\n(FftStateUnload)"  { class: state }
+
+start -> Idle: ""
+
+Idle -> Load: "start_i" { class: transition }
+
+Load -> Compute: "last_load_i\n(accept_sample\n& load_count == N-1)" { class: transition }
+
+Compute -> Unload: "last_compute_i\n(last_butterfly_in_group\n& last_group_in_stage\n& last_stage)" { class: transition }
+
+Unload -> Idle: "unload_done_i\n(accept_result\n& last_unload)" { class: transition }
+
+# ── Annotations ──────────────────────────────────────────────────────────────
+
+load_note: "sample_ready_o = 1\nAccepts samples via\nsample_valid_i handshake\nWrites to fft_sample_mem" {
+  class: annotation
+  near: top-center
+}
+
+compute_note: "One butterfly/cycle\nReads lower/upper from mem\nWrites back results in-place\nlast_compute needs log2(N) stages" {
+  class: annotation
+  near: top-right
+}
+
+unload_note: "result_valid_o = 1\nOutputs samples via\nresult_ready_i handshake\nReads from fft_sample_mem" {
+  class: annotation
+  near: bottom-right
+}
+
+note: "sample_ready_o = (state == Load)\nresult_valid_o = (state == Unload)\nbusy_o = (state != Idle)\ndone_o = one-cycle pulse on the final accept_result in Unload\nState register in fft_core; next-state logic in fft_fsm (pure combinational)" {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

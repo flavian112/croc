@@ -1,0 +1,117 @@
+direction: right
+
+# ── Reusable style classes ────────────────────────────────────────────────────
+
+classes: {
+  routing: {
+    shape: rectangle
+    style: {
+      fill: "#FEF9E7"
+      stroke: "#784212"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  regs: {
+    shape: rectangle
+    style: {
+      fill: "#EEF2FF"
+      stroke: "#3730A3"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Port labels ───────────────────────────────────────────────────────────────
+
+sbr_req_in: "obi_sbr_req_i →"   { class: port-label }
+busy_in:    "busy_i →"           { class: port-label }
+done_in:    "done_i →"           { class: port-label }
+error_in:   "error_i →"          { class: port-label }
+cycles_in:  "last_cycles_i →"   { class: port-label }
+config_in:  "config_value_i →"  { class: port-label }
+
+sbr_rsp_out:   "← obi_sbr_rsp_o"           { class: port-label }
+src_out:       "← src_addr_o"              { class: port-label }
+dst_out:       "← dst_addr_o"              { class: port-label }
+irq_en_out:    "← irq_en_o"               { class: port-label }
+start_out:     "← ctrl_start_write_o"      { class: port-label }
+done_clr_out:  "← status_done_clear_o"    { class: port-label }
+error_clr_out: "← status_error_clear_o"  { class: port-label }
+
+# ── fft_obi_regs module boundary ─────────────────────────────────────────────
+
+fft_obi_regs: "fft_obi_regs" {
+  style: {
+    fill: "#FBFCFC"
+    stroke: "#2C3E50"
+    stroke-width: 3
+    bold: true
+    font-size: 14
+  }
+
+  a_latch: "OBI A-Phase Latch\n(sbr_req_q, sbr_addr_q\nsbr_we_q, sbr_aid_q)" { class: regs }
+
+  reg_store: "Config Register Store\n(src_addr_o, dst_addr_o\nirq_en_o)\nalways_ff — write-decoded\nSRC/DST gated: !busy_i\nSRC/DST masked: wdata[31:2], 2'b00" { class: regs }
+
+  rdata_mux: "Read Data Mux\n7 register slots (offset bits [7:2])\nCtrl / Status / SrcAddr / DstAddr\nIrqCtrl / Config / Cycles\ngnt = 1, rvalid = sbr_req_q" { class: routing }
+
+  wr_decode: "Write-Strobe Decode\n(combinational)\nCTRL bit[0] → ctrl_start_write\nSTATUS bit[1] → status_done_clear\nSTATUS bit[2] → status_error_clear" { class: routing }
+
+  # A-phase latched info drives the response-phase read mux
+  a_latch -> rdata_mux: "sbr_req_q\nsbr_addr_q[7:2]\nsbr_we_q, sbr_aid_q" { class: ctrl }
+
+  # Config register readback feeds the mux
+  reg_store -> rdata_mux: "src_addr, dst_addr\nirq_en (readback)" { class: ctrl }
+}
+
+# ── Cross-boundary connections ────────────────────────────────────────────────
+
+sbr_req_in -> fft_obi_regs.a_latch: "req, addr, we, aid" { class: bus }
+sbr_req_in -> fft_obi_regs.reg_store: "wdata (write path)" { class: ctrl }
+sbr_req_in -> fft_obi_regs.wr_decode: "req, addr, we, wdata" { class: ctrl }
+fft_obi_regs.rdata_mux -> sbr_rsp_out: "rdata, rvalid, rid" { class: bus }
+fft_obi_regs.reg_store -> src_out: "" { class: ctrl }
+fft_obi_regs.reg_store -> dst_out: "" { class: ctrl }
+fft_obi_regs.reg_store -> irq_en_out: "" { class: ctrl }
+fft_obi_regs.wr_decode -> start_out: "" { class: ctrl }
+fft_obi_regs.wr_decode -> done_clr_out:  "" { class: ctrl }
+fft_obi_regs.wr_decode -> error_clr_out: "" { class: ctrl }
+busy_in   -> fft_obi_regs.rdata_mux:  "" { class: ctrl }
+busy_in   -> fft_obi_regs.reg_store:  "write-protect gate" { class: ctrl }
+done_in   -> fft_obi_regs.rdata_mux:  "" { class: ctrl }
+error_in  -> fft_obi_regs.rdata_mux:  "" { class: ctrl }
+cycles_in -> fft_obi_regs.rdata_mux:  "" { class: ctrl }
+config_in -> fft_obi_regs.rdata_mux:  "" { class: ctrl }
+
+note: "Thick arrows: OBI data bus\nDashed arrows: control / decoded signals\nAll reads have one cycle latency (A-phase latched, R-phase responds)\nOmitted: clk_i, rst_ni" {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

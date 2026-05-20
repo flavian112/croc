@@ -1,0 +1,103 @@
+direction: right
+
+# ── fft_addr_gen: address and loop-boundary generator ────────────────────────
+# Purely combinational. Computes memory addresses for all three phases
+# (Load / Compute / Unload) and the boolean flags that mark loop boundaries
+# so fft_counter_ctrl and fft_fsm know when to advance or transition.
+
+classes: {
+  routing: {
+    shape: rectangle
+    style: {
+      fill: "#FEF9E7"
+      stroke: "#784212"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Input port labels (left) ──────────────────────────────────────────────────
+
+in_bit_rev:    "bit_reverse_input_i →\n(parameter, static)" { class: port-label }
+in_load:       "load_count_i →"       { class: port-label }
+in_stage:      "stage_i →"            { class: port-label }
+in_group_base: "group_base_i →"       { class: port-label }
+in_bfly_idx:   "butterfly_index_i →"  { class: port-label }
+in_unload:     "unload_count_i →"     { class: port-label }
+
+# ── Output port labels (right) ────────────────────────────────────────────────
+
+out_load_addr: "← load_addr_o\n(bit-reversed if enabled)" { class: port-label }
+out_half_span: "← half_span_o\n(1 << stage)"              { class: port-label }
+out_span:      "← span_o\n(2 << stage)"                   { class: port-label }
+out_lower:     "← lower_addr_o\n(group_base + bfly_idx)"  { class: port-label }
+out_upper:     "← upper_addr_o\n(lower + half_span)"      { class: port-label }
+out_twiddle:   "← twiddle_index_o\n(bfly_idx << (3-stage))" { class: port-label }
+out_last_bfly: "← last_butterfly_in_group_o"              { class: port-label }
+out_last_grp:  "← last_group_in_stage_o"                  { class: port-label }
+out_last_stg:  "← last_stage_o"                           { class: port-label }
+out_last_unld: "← last_unload_o"                          { class: port-label }
+
+# ── Module block ──────────────────────────────────────────────────────────────
+
+fft_addr_gen: "fft_addr_gen\n─────────────────────\nAddress & Loop-Boundary Generator\n(purely combinational)\n\nLoad:    bit-reversal of load_count → load_addr\nCompute: half_span / span from stage\n         lower = group_base + bfly_idx\n         upper = lower + half_span\n         twiddle_index = bfly_idx << (3 - stage)\nUnload:  last_unload = unload_count == N-1\n\nBoundary flags: last_butterfly, last_group, last_stage" {
+  style: {
+    fill: "#FEF9E7"
+    stroke: "#784212"
+    stroke-width: 3
+    bold: true
+    font-size: 12
+  }
+}
+
+# ── Connections ───────────────────────────────────────────────────────────────
+
+in_bit_rev    -> fft_addr_gen: "" { class: ctrl }
+in_load       -> fft_addr_gen: "" { class: ctrl }
+in_stage      -> fft_addr_gen: "" { class: ctrl }
+in_group_base -> fft_addr_gen: "" { class: ctrl }
+in_bfly_idx   -> fft_addr_gen: "" { class: ctrl }
+in_unload     -> fft_addr_gen: "" { class: ctrl }
+
+fft_addr_gen -> out_load_addr: "" { class: ctrl }
+fft_addr_gen -> out_half_span: "" { class: ctrl }
+fft_addr_gen -> out_span:      "" { class: ctrl }
+fft_addr_gen -> out_lower:     "" { class: ctrl }
+fft_addr_gen -> out_upper:     "" { class: ctrl }
+fft_addr_gen -> out_twiddle:   "" { class: ctrl }
+fft_addr_gen -> out_last_bfly: "" { class: ctrl }
+fft_addr_gen -> out_last_grp:  "" { class: ctrl }
+fft_addr_gen -> out_last_stg:  "" { class: ctrl }
+fft_addr_gen -> out_last_unld: "" { class: ctrl }
+
+note: "Purely combinational — no registers, no clock.\nTwiddle indices are pre-scaled for shared 16-point LUT:\n  stride = butterfly_index << (3 − stage) covers 2/4/8/16-point FFTs.\nBit-reversal permutes the load address so the iterative DIT order is natural." {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}

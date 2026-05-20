@@ -374,7 +374,16 @@ if {[catch { vlog -incr -sv \
     "$ROOT/rtl/clint/clint.sv" \
     "$ROOT/rtl/obi_timer/obi_timer.sv" \
     "$ROOT/rtl/croc_domain.sv" \
-    "$ROOT/rtl/user_domain/fft/fft_core.sv" \
+    "$ROOT/rtl/user_domain/fft/fft_ctrl_pkg.sv" \
+    "$ROOT/rtl/user_domain/fft/core/fft_twiddle_lut_16.sv" \
+    "$ROOT/rtl/user_domain/fft/core/fft_butterfly.sv" \
+    "$ROOT/rtl/user_domain/fft/core/fft_fsm.sv" \
+    "$ROOT/rtl/user_domain/fft/core/fft_addr_gen.sv" \
+    "$ROOT/rtl/user_domain/fft/core/fft_counter_ctrl.sv" \
+    "$ROOT/rtl/user_domain/fft/core/fft_sample_mem.sv" \
+    "$ROOT/rtl/user_domain/fft/core/fft_core.sv" \
+    "$ROOT/rtl/user_domain/fft/fft_obi_regs.sv" \
+    "$ROOT/rtl/user_domain/fft/fft_obi_ctrl.sv" \
     "$ROOT/rtl/user_domain/fft/fft_obi.sv" \
     "$ROOT/rtl/user_domain/user_rom.sv" \
     "$ROOT/rtl/user_domain.sv" \

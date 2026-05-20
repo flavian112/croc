@@ -1,0 +1,102 @@
+direction: right
+
+# ── fft_sample_mem: in-place FFT sample memory ───────────────────────────────
+# N×(real + imag) register array with three simultaneous access paths:
+#   Load:    write one sample at load_addr (accept_sample_i, has priority)
+#   Compute: read lower/upper; write back butterfly results (compute_en_i)
+#   Unload:  combinational read of one result word at unload_addr
+# Memory is intentionally not reset — every location is written during Load
+# before Compute reads it.
+
+classes: {
+  mem: {
+    shape: rectangle
+    style: {
+      fill: "#F4ECF7"
+      stroke: "#512E5F"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  routing: {
+    shape: rectangle
+    style: {
+      fill: "#FEF9E7"
+      stroke: "#784212"
+      stroke-width: 2
+      font-size: 12
+    }
+  }
+  bus: {
+    style: {
+      stroke: "#1B2631"
+      stroke-width: 3
+      font-size: 11
+    }
+  }
+  ctrl: {
+    style: {
+      stroke: "#717D7E"
+      stroke-dash: 6
+      stroke-width: 1
+      font-size: 11
+    }
+  }
+  port-label: {
+    shape: text
+    style: {
+      font-size: 12
+      bold: true
+    }
+  }
+}
+
+# ── Input port labels ─────────────────────────────────────────────────────────
+
+load_in:    "Load Port\naccept_sample_i →\nload_addr_i →\nsample_i[2*DW-1:0] →\n(real=[2DW-1:DW], imag=[DW-1:0])" { class: port-label }
+compute_in: "Compute Write Port\ncompute_en_i →\nlower_addr_i →\nupper_addr_i →\nnext_lower_real_i →\nnext_lower_imag_i →\nnext_upper_real_i →\nnext_upper_imag_i →" { class: port-label }
+unload_in:  "Unload Read Port\nunload_addr_i →" { class: port-label }
+
+# ── Output port labels ────────────────────────────────────────────────────────
+
+bfly_out:   "Butterfly Read Outputs\n← lower_real_o\n← lower_imag_o\n← upper_real_o\n← upper_imag_o\n(combinational)" { class: port-label }
+result_out: "← result_o[2*DW-1:0]\n(combinational unload read)" { class: port-label }
+
+# ── Module internals ──────────────────────────────────────────────────────────
+
+fft_sample_mem: "fft_sample_mem" {
+  style: {
+    fill: "#FBFCFC"
+    stroke: "#2C3E50"
+    stroke-width: 3
+    bold: true
+    font-size: 14
+  }
+
+  mem_array: "Sample Memory\nreal_mem_q[FftLength]\nimag_mem_q[FftLength]\n(N signed DataWidth-bit registers\n intentionally not reset)" { class: mem }
+
+  write_mux: "Write Priority Mux\n(always_ff, posedge clk)\n1st: accept_sample → write at load_addr\n2nd: compute_en  → write lower & upper" { class: routing }
+
+  read_comb: "Combinational Reads\n(pure assigns)\nlower = mem[lower_addr]\nupper = mem[upper_addr]\nresult = {real[unload], imag[unload]}" { class: routing }
+
+  write_mux -> mem_array: "write enable\naddress, data" { class: bus }
+  mem_array -> read_comb: "real_mem_q\nimag_mem_q" { class: bus }
+}
+
+# ── Cross-boundary connections ────────────────────────────────────────────────
+
+load_in    -> fft_sample_mem.write_mux: "load write\n(priority 1)" { class: bus }
+compute_in -> fft_sample_mem.write_mux: "butterfly write\n(priority 2)" { class: bus }
+compute_in -> fft_sample_mem.read_comb: "lower_addr\nupper_addr" { class: ctrl }
+unload_in  -> fft_sample_mem.read_comb: "unload_addr" { class: ctrl }
+fft_sample_mem.read_comb -> bfly_out: "" { class: bus }
+fft_sample_mem.read_comb -> result_out: "" { class: bus }
+
+note: "Sequential: write port is clocked (posedge clk_i, no reset).\nRead ports are purely combinational (same-cycle output).\nLoad takes priority over compute write — both use the same always_ff block.\nIn normal operation, Load and Compute phases never overlap." {
+  shape: text
+  near: bottom-left
+  style: {
+    font-size: 11
+    italic: true
+  }
+}
